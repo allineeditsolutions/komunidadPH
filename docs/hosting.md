@@ -2,6 +2,12 @@
 
 For a production deployment, apply the database migrations using the migrator role before starting the API. Use the restricted `komunidad_app` role for `ConnectionStrings__Komunidad`. See [PostgreSQL tenancy setup](postgresql-tenancy.md).
 
+## Railpack build
+
+Set the deployment **Root directory** to the Git repository root, where `railpack.json` and `KomunidadPH.sln` live. Let Railpack use the build and start commands in `railpack.json`. The build needs the API's sibling .NET projects and `src/web/onboarding`. Railpack builds the frontend before publishing the API and serves the published app on the platform's `PORT` (3000 by default). [.NET provider](https://railpack.com/languages/dotnet) · [Railpack configuration](https://railpack.com/config/file)
+
+Supply the runtime settings below through the hosting platform. Configure the exact proxy peer IP and mount a persistent key directory and its encryption certificate for a database-backed production deployment.
+
 | Environment variable | Configuration |
 | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |

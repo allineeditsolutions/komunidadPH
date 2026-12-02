@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "dotnet",
+  "packages": {
+    "node": "24"
+  },
+  "steps": {
+    "install": {
+      "deployOutputs": [],
+      "inputs": [
+        { "step": "packages:mise" },
+        { "local": true }
+      ],
+      "commands": [
+        "dotnet restore src/Komunidad.Api/Komunidad.Api.csproj --locked-mode",
+        "npm ci --prefix src/web/onboarding"
+      ]
+    },
+    "build": {
+      "inputs": [
+        { "step": "install" }
+      ],
+      "commands": [
+        "npm --prefix src/web/onboarding run build",
+        "dotnet publish src/Komunidad.Api/Komunidad.Api.csproj --no-restore -c Release -o /app/out"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "cd /app/out && ASPNETCORE_URLS=http://0.0.0.0:${PORT:-3000} exec ./Komunidad.Api"
+  }
+}
