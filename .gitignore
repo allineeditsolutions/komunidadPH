@@ -1,0 +1,25 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+coverage/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.local/
+/output/
+secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
+/KomunidadPH Product MVP.docx
+/KomunidadPH Technical MVP Spec.docx
+/skill.md
+src/Komunidad.Api/wwwroot/onboarding/

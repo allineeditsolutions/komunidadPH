@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build and verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Restore and audit .NET packages
+        run: |
+          dotnet restore KomunidadPH.sln --locked-mode -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
+          dotnet tool restore
+
+      - name: Restore and audit frontend packages
+        working-directory: src/web/onboarding
+        run: |
+          npm ci
+          npm audit --audit-level=high
+
+      - name: Build frontend
+        working-directory: src/web/onboarding
+        run: npm run build
+
+      - name: Build solution
+        run: dotnet build KomunidadPH.sln --configuration Release --no-restore
+
+      - name: Run PostgreSQL integration tests
+        run: dotnet test tests/Komunidad.IntegrationTests --configuration Release --no-build --no-restore
+
+      - name: Generate migration scripts
+        env:
+          # EF needs a connection string to configure its provider. Script generation does not connect.
+          KOMUNIDAD_MIGRATOR_CONNECTION: Host=localhost;Database=komunidad;Username=komunidad_migrator
+        run: |
+          dotnet ef migrations script --idempotent --project src/Komunidad.Infrastructure --context IdentityStoreDbContext --configuration Release --no-build --output "$RUNNER_TEMP/komunidad-identity.sql"
+          dotnet ef migrations script --idempotent --project src/Komunidad.Infrastructure --context KomunidadDbContext --configuration Release --no-build --output "$RUNNER_TEMP/komunidad-tenancy.sql"
+
+      - name: Verify publish packages
+        run: |
+          dotnet publish src/Komunidad.Api/Komunidad.Api.csproj --configuration Release --no-build --no-restore --output "$RUNNER_TEMP/komunidad-api" -m:1
+          dotnet publish src/Komunidad.Worker/Komunidad.Worker.csproj --configuration Release --no-build --no-restore --output "$RUNNER_TEMP/komunidad-worker" -m:1
+          test -s "$RUNNER_TEMP/komunidad-api/wwwroot/onboarding/index.html"
+          test -s "$RUNNER_TEMP/komunidad-worker/Komunidad.Worker.dll"
+
+      - name: Run browser smoke test on published API
+        working-directory: src/web/onboarding
+        env:
+          KOMUNIDAD_TEST_PUBLISH_DIR: ${{ runner.temp }}/komunidad-api
+        run: |
+          npx --no-install playwright-core install --with-deps --only-shell chromium
+          npm run test:browser
